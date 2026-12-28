@@ -50,6 +50,10 @@ class StandIn:
         return web.json_response({"taken": len(body["heard"]), "skipped": 0})
 
 
+async def feed_once(entry):
+    await entry.runtime_data.async_send()
+
+
 async def main():
     from homeassistant import bootstrap, config_entries, data_entry_flow
     from homeassistant.runner import RuntimeConfig
@@ -113,6 +117,15 @@ async def main():
     assert any(h["mac"] == "6B:00:00:00:00:01" for h in items), "HA-filtered Apple advert missing"
     assert not any(h["mac"] == "C0:00:00:00:00:02" for h in items)
     bike = next(h for h in items if h["mac"].endswith(":03")); assert len(bike["name"]) == 64 and bike["u"] and bike["s"]
+
+    # HA keeps every manufacturer entry a device ever sent, oldest first.
+    # BlueWatch takes 8, so the newest must be the ones that arrive.
+    for i in range(12):
+        den.hear("C0:00:00:00:00:04", -61, mfr={0x1000 + i: bytes([i])})
+    await feed_once(entry)
+    many = [h for _, b in hub.batches for h in b if h["mac"].endswith(":04")][-1]
+    assert list(many["m"]) == [str(0x1000 + i) for i in range(4, 12)], many["m"]
+    print("newest entries ok")
 
     # Silence: nothing is replayed from the caches.
     await asyncio.sleep(5.5); n = len(hub.batches); await asyncio.sleep(5.5)
