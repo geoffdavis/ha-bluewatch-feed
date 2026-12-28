@@ -64,9 +64,11 @@ def listener_name(name: str | None, source: str) -> str:
 
 
 def _blobs(data: dict[Any, bytes]) -> dict[str, str]:
+    # Home Assistant keeps every entry a device has sent and adds new ones at the
+    # end, so the last ones are the most recently added.
     return {
         str(key): bytes(value).hex()
-        for key, value in list(data.items())[:MAX_MAP_ENTRIES]
+        for key, value in list(data.items())[-MAX_MAP_ENTRIES:]
         if len(value) <= MAX_BLOB_BYTES
     }
 
